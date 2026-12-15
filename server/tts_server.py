@@ -11,9 +11,10 @@ graphs once at startup, then exposes a single streaming endpoint:
 
 The Pipecat client on the Mac connects to this over an SSH tunnel.
 
-The talker and code-predictor decode run on the megakernel by default (select per
-stage with --engine/--predictor cudagraph|megakernel); only the codec stays in
-PyTorch (CUDA-graphed). See megakernel_talker.py / megakernel_predictor.py.
+The talker runs on the megakernel by default and the code predictor on the CUDA graph
+(clean audio, the live-demo default). Pass --predictor megakernel for the fastest
+benchmark configuration (select per stage with --engine/--predictor
+cudagraph|megakernel); only the codec stays in PyTorch (CUDA-graphed). See megakernel_talker.py / megakernel_predictor.py.
 
 Run:  /venv/main/bin/python tts_server.py --port 8000
 """
@@ -238,8 +239,9 @@ if __name__ == "__main__":
     ap.add_argument("--warmup-speaker", default="ryan")
     ap.add_argument("--engine", default="megakernel", choices=["cudagraph", "megakernel"],
                     help="talker backbone engine")
-    ap.add_argument("--predictor", default="megakernel", choices=["cudagraph", "megakernel"],
-                    help="code-predictor engine (megakernel = 2.1x faster than the CUDA graph)")
+    ap.add_argument("--predictor", default="cudagraph", choices=["cudagraph", "megakernel"],
+                    help="code-predictor engine. cudagraph (default) = clean audio, safe for live demos. "
+                         "megakernel = faster, but ~1 in 4 replies can sound garbled (see README); use it for benchmarks")
     # Codec decode is launch-overhead-bound (~16ms eager, ~3ms graphed — see
     # benchmarks/bench_codec_graph.py), the dominant RTF term at small chunk_size.
     # We wrap it in a per-shape CUDA-graph cache (_GraphedCodecDecoder): LOSSLESS and

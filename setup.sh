@@ -35,6 +35,9 @@ fi
 echo "[3/3] done."
 echo "Set HF_TOKEN, then start the streaming TTS server:"
 echo "  export HF_TOKEN=hf_...   # free read-only token"
+echo "  # live demo (clean audio, default):"
+echo "  $PY $REPO/server/tts_server.py --port 8000 --engine megakernel --predictor cudagraph --compile-codec on"
+echo "  # benchmarks only (fastest; occasional garbled replies):"
 echo "  $PY $REPO/server/tts_server.py --port 8000 --engine megakernel --predictor megakernel --compile-codec on"
 echo
 echo "Live agent only (not needed for benchmarks) — Ollama brain on the GPU:"

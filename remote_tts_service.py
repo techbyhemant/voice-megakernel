@@ -42,7 +42,7 @@ class RemoteQwenTTSService(TTSService):
         base_url: str = "http://localhost:8009",  # local tunnel port (box serves on 8000); 8009 avoids local 8000 clashes
         speaker: str = "uncle_fu",
         language: str = "English",
-        chunk_size: int = 2,  # 2 frames/chunk: on-GPU TTFC ~45 ms, RTF ~0.09 (both megakernels + codec graph); smaller cs = lower TTFC, higher RTF
+        chunk_size: int = 2,  # 2 frames/chunk: on-GPU TTFC ~45 ms, RTF ~0.09 (benchmark mode: both megakernels + codec graph; default demo mode is slower, RTF ~0.2-0.3); smaller cs = lower TTFC, higher RTF
         **kwargs,
     ):
         super().__init__(

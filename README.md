@@ -16,16 +16,23 @@ the task's stated bonus ("improve the megakernel's performance during integratio
 Qwen3-TTS `12Hz-0.6B-CustomVoice`, single RTX 5090 (sm_120, torch 2.11+cu128),
 streaming, median of 7 runs, **`chunk_size=2`** (the demo setting), on-GPU. RTF =
 compute/audio (lower is better; 1.0 = real-time). **Each row adds one optimization,
-so the bottom row *is* the shipped demo config:**
+so the bottom row is the fastest (benchmark) configuration. The live demo defaults to
+the clean-audio setting instead (see below):**
 
 | talker / predictor / codec | ms/step | RTF | TTFC |
 |---|---|---|---|
 | cudagraph / cudagraph / eager (faster-qwen3-tts baseline) | 28.7 | 0.344 | 82 ms |
 | megakernel / cudagraph / eager (talker only) | 21.5 | 0.258 | 67 ms |
 | megakernel / megakernel / eager (both stages) | 14.3 | 0.171 | 54 ms |
-| **megakernel / megakernel / graph (the demo)** | 14.3 | **0.093** | **43 ms** |
+| **megakernel / megakernel / graph (benchmark mode)** | 14.3 | **0.093** | **43 ms** |
 
-The demo (bottom row) clears the brief's **Step-4 strict** targets — **TTFC < 50 ms
+> **Demo vs benchmark mode.** The server now defaults to `--predictor cudagraph`:
+> talker on the megakernel, clean audio, RTF about 0.2 to 0.3, safe to run live.
+> The bottom row above (`--predictor megakernel`) is the fastest setting, but on it
+> about 1 in 4 replies can sound garbled (see *What works, what's rough*), so it is
+> for benchmarks, not live calls. Pass `--predictor megakernel` to reproduce it.
+
+The benchmark row (bottom) clears the brief's **Step-4 strict** targets — **TTFC < 50 ms
 AND RTF < 0.1 at once** — plus every looser tier, streaming frame-by-frame (not
 buffered).
 
@@ -50,7 +57,7 @@ hundred milliseconds, or the bot feels robotic, kills rapport, and loses the
 negotiation. So **time-to-first-audio (TTFC) is the metric that maps to call
 quality** — not raw throughput.
 
-That's why this kernel work matters here: at the demo's `chunk_size=2` it cuts TTFC
+That's why this kernel work matters here: at `chunk_size=2` in benchmark mode it cuts TTFC
 from **82 ms** (CUDA-graph baseline) to **43 ms** (full megakernel + codec graph) —
 well under the bar where turn-taking feels natural — and RTF from **0.344 to 0.093**,
 so the GPU spends far less of each second of audio on compute (more headroom for
@@ -179,9 +186,9 @@ length. **Residual (honest):** on the full-megakernel config the predictor still
 injects a *sub-threshold* filler burst on ~1-in-4 replies, which can sound garbled
 — the drift overlaps real-content run-lengths, so no run-length threshold removes
 it without clipping speech. The **cudagraph predictor is clean** (0 runaways in
-50-utterance sweeps) at ~2–3× the RTF (still < 0.3). The project ships
-full-megakernel for the strict RTF; `--predictor cudagraph` is the clean-audio
-fallback — one flag.
+50-utterance sweeps) at ~2–3× the RTF (still < 0.3). The server
+defaults to `--predictor cudagraph` (clean audio); `--predictor megakernel` is the
+benchmark setting for the strict RTF — one flag.
 
 ## Repo layout
 
@@ -228,9 +235,11 @@ patch -p1 -d "$SITE" < /path/to/patches/faster_qwen3_tts_eos.patch
 curl -fsSL https://ollama.com/install.sh | sh && ollama serve &
 ollama pull qwen2.5:7b-instruct
 
-# 4. Start the streaming TTS server (both stages on the megakernel;
-#    --predictor cudagraph = clean audio, --engine cudagraph = the baseline)
-python server/tts_server.py --port 8000 --engine megakernel --predictor megakernel
+# 4. Start the streaming TTS server. Default = talker on the megakernel, predictor on
+#    the CUDA graph (clean audio, use this for live demos).
+python server/tts_server.py --port 8000 --engine megakernel
+#    Benchmarks only (fastest, ~1 in 4 replies can sound garbled):
+#    python server/tts_server.py --port 8000 --engine megakernel --predictor megakernel
 ```
 
 ### Client (Mac, Apple Silicon)
@@ -320,8 +329,10 @@ no-recompile predictor reuse.
   and no minutes-long runaways**, but they bound the symptom, not the cause. The
   **clean fallback is one flag** — `--predictor cudagraph` (talker still on the
   megakernel) is 0 runaways at RTF ~0.2–0.3 (still `<0.3`). So it's a deliberate
-  trade: ship full-megakernel for the strict RTF and accept occasional garble, or
-  cudagraph-predictor for clean audio. We ship full-megakernel; the flag is there.
+  trade: full-megakernel for the strict RTF (occasional garble), or
+  cudagraph-predictor for clean audio. **The server now defaults to the clean
+  cudagraph predictor so a live demo does not break;** pass `--predictor megakernel`
+  for the benchmark numbers.
   *(Earlier this looked like an intermittent "hang" — it was usually this runaway:
   the reply ballooned to ~160 s of audio with the mic muted, so it felt frozen even
   though compute finished in ~18 s. The dynamic cap + repeat-stop remove that.)*
